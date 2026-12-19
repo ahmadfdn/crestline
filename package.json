@@ -1,0 +1,16 @@
+{
+  "name": "crestline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.ts",
+    "build": "node main.ts",
+    "typecheck": "npx tsc --noEmit",
+    "capture": "node tools/capture.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

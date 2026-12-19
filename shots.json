@@ -1,0 +1,10 @@
+{
+  "width": 1280,
+  "height": 720,
+  "shots": [
+    { "name": "01-chase-cover.jpg", "query": "?shot=cover" },
+    { "name": "02-cockpit-approach.jpg", "query": "?shot=cockpit" },
+    { "name": "03-turnaround-ramp.jpg", "query": "?shot=ramp" },
+    { "name": "04-flight-recorder.jpg", "query": "?shot=debrief" }
+  ]
+}
