@@ -168,11 +168,46 @@ async function auditLayoutAndMath(cdp, label) {
         if (r.bottom > window.innerHeight + 2 || r.top < -2) issues.push('Vert viewport clip: ' + el.className);
       }
 
+      // Verify card-cream and card-dark backgrounds are opaque/valid (catch broken CSS rgba)
+      for (const sel of ['.card-cream', '.card-dark']) {
+        const el = document.querySelector(sel);
+        if (el) {
+          const bg = getComputedStyle(el).backgroundColor;
+          if (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') issues.push('Transparent background on ' + sel);
+        }
+      }
       // Check bleed-through on ramp & debrief
       if (dbg.screenMode === 'ramp' && document.querySelector('.top-bar')) issues.push('Flight top-bar leaked into ramp');
       if (dbg.screenMode === 'debrief' && document.querySelector('.top-bar')) issues.push('Flight top-bar leaked into debrief');
 
-      return { issues, mathOk, screenMode: dbg.screenMode, totalScore: dbg.totalScore };
+      // v2 overlap checks
+      const overlaps = (a, b) => a && b && a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+      const ds = document.querySelector('.discipline-strip')?.getBoundingClientRect();
+      const ht = document.querySelector('.heading-tape')?.getBoundingClientRect();
+      if (ds && ht && overlaps(ds, ht)) issues.push('Overlap: discipline-strip & heading-tape');
+      if (dbg.screenMode === 'ramp') {
+        const pins = ['pin-eng', 'pin-flap', 'pin-gear'].map((id) => {
+          const el = document.getElementById(id);
+          return el && getComputedStyle(el).display !== 'none' ? el.getBoundingClientRect() : null;
+        });
+        for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+          if (overlaps(pins[i], pins[j])) issues.push('Overlap among ramp pins ' + i + ',' + j);
+        }
+      }
+      // v2 windshield frost check on cockpit with icing > 15%
+      if (dbg.viewMode === 'cockpit' && dbg.icingPct > 15) {
+        const fc = document.getElementById('cv-frost');
+        if (!fc) issues.push('Missing #cv-frost canvas in cockpit icing view');
+        else {
+          const ctx = fc.getContext('2d');
+          const d = ctx.getImageData(0, 0, 64, 64).data;
+          let nonZero = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 10) nonZero++;
+          if (nonZero < 100) issues.push('Windshield frost canvas appears empty in corner');
+        }
+      }
+
+      return { issues, mathOk, screenMode: dbg.screenMode, totalScore: dbg.totalScore, displayScore: dbg.displayScore };
     })()`,
     returnByValue: true,
   });
@@ -180,7 +215,8 @@ async function auditLayoutAndMath(cdp, label) {
   if (!out.mathOk || out.issues.length > 0) {
     throw new Error(`Audit [${label}] failed: ${JSON.stringify(out)}`);
   }
-  console.log(`Audit [${label}] PASS | mode=${out.screenMode} | score=${out.totalScore} | issues=0`);
+  console.log(`Audit [${label}] PASS | mode=${out.screenMode} | total=${out.totalScore} | display=${out.displayScore} | issues=0`);
+  return out;
 }
 
 async function main() {
@@ -243,14 +279,21 @@ async function main() {
       }
     });
 
+    const shotScores = {};
     for (const s of shotsConfig.shots) {
       const url = `${baseUrl}${s.query}`;
       await openAndWaitReady(cdp, url);
-      await auditLayoutAndMath(cdp, s.name);
+      shotScores[s.name] = await auditLayoutAndMath(cdp, s.name);
       const outPath = join(shotsDir, s.name);
       const info = await captureUnder256KiB(cdp, outPath);
       console.log(`Captured ${s.name}: ${(info.bytes / 1024).toFixed(1)} KiB (q=${info.quality})`);
     }
+    const covDisp = shotScores['01-chase-cover.jpg']?.displayScore ?? 0;
+    const debTot = shotScores['04-flight-recorder.jpg']?.totalScore ?? 0;
+    if (!(covDisp > 0 && debTot > covDisp)) {
+      throw new Error(`Cross-shot progression failed: cover=${covDisp} >= debrief=${debTot}`);
+    }
+    console.log(`Cross-shot math PASS: cover display ${covDisp} -> debrief total ${debTot}`);
 
     // break-ui stress checks
     for (const stress of ['extreme', 'zero']) {
