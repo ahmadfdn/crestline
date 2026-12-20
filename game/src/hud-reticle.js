@@ -1,26 +1,26 @@
-export function drawCockpitReticle(cv, fl, srt) {
-  if (!cv) return;
-  const w = cv.width, h = cv.height, x = cv.getContext('2d');
-  x.clearRect(0, 0, w, h);
-  const cx = w * 0.5, cy = h * 0.43;
-  x.save(); x.translate(cx, cy); x.rotate(-fl.rollRad * 0.55);
-  x.strokeStyle = 'rgba(128,255,190,0.82)'; x.lineWidth = 1.8;
-  const hy = fl.pitchRad * 260;
-  for (const d of [-10, -5, 0, 5, 10]) {
-    const y = hy - d * 5.2, hw = d ? 34 : 74, gap = d ? 16 : 18;
-    x.beginPath(); x.moveTo(-hw, y); x.lineTo(-gap, y); x.moveTo(gap, y); x.lineTo(hw, y); x.stroke();
-  }
-  x.restore();
-  const vx = cx - fl.crosswindKt * 1.4, vy = cy + Math.max(-40, Math.min(40, -fl.vsFpm * 0.04));
-  x.strokeStyle = fl.stalling ? '#ff5945' : 'rgba(140,255,196,0.92)'; x.lineWidth = 2;
-  x.beginPath(); x.arc(vx, vy, 8, 0, Math.PI * 2);
-  x.moveTo(vx - 20, vy); x.lineTo(vx - 8, vy); x.moveTo(vx + 8, vy); x.lineTo(vx + 20, vy);
-  x.moveTo(vx, vy - 8); x.lineTo(vx, vy - 15); x.stroke();
-  const sp = Math.round(fl.speedKt), inB = sp >= srt.speedBand[0] && sp <= srt.speedBand[1];
-  const lbl = `FPV ${sp}KT · ${fl.vsFpm >= 0 ? '+' : ''}${Math.round(fl.vsFpm)}`;
-  x.font = '800 10.5px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const tw = x.measureText(lbl).width + 12, py = vy + 28;
-  x.fillStyle = 'rgba(10,16,24,0.86)'; x.strokeStyle = inB ? 'rgba(140,255,196,0.65)' : 'rgba(255,192,92,0.75)'; x.lineWidth = 1.2;
-  x.beginPath(); x.roundRect(vx - tw / 2, py - 8, tw, 16, 4); x.fill(); x.stroke();
-  x.fillStyle = inB ? '#9effcc' : '#ffc864'; x.fillText(lbl, vx, py + 0.5);
+export function drawCockpitReticle(canvas, flight, sortie) {
+if (!canvas) return;
+const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+ctx.clearRect(0, 0, w, h);
+const cx = w * 0.5, cy = h * 0.43;
+ctx.save(); ctx.translate(cx, cy); ctx.rotate(-flight.rollRad * 0.55);
+ctx.strokeStyle = 'rgba(128,255,190,0.82)'; ctx.lineWidth = 1.8;
+const horizonY = flight.pitchRad * 260;
+for (const deg of [-10, -5, 0, 5, 10]) {
+const y = horizonY - deg * 5.2, halfW = deg ? 34 : 74, gap = deg ? 16 : 18;
+ctx.beginPath(); ctx.moveTo(-halfW, y); ctx.lineTo(-gap, y); ctx.moveTo(gap, y); ctx.lineTo(halfW, y); ctx.stroke();
+}
+ctx.restore();
+const vx = cx - flight.crosswindKt * 1.4, vy = cy + Math.max(-40, Math.min(40, -flight.vsFpm * 0.04));
+ctx.strokeStyle = flight.stalling ? '#ff5945' : 'rgba(140,255,196,0.92)'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.arc(vx, vy, 8, 0, Math.PI * 2);
+ctx.moveTo(vx - 20, vy); ctx.lineTo(vx - 8, vy); ctx.moveTo(vx + 8, vy); ctx.lineTo(vx + 20, vy);
+ctx.moveTo(vx, vy - 8); ctx.lineTo(vx, vy - 15); ctx.stroke();
+const speed = Math.round(flight.speedKt), inBand = speed >= sortie.speedBand[0] && speed <= sortie.speedBand[1];
+const label = `FPV ${speed}KT · ${flight.vsFpm >= 0 ? '+' : ''}${Math.round(flight.vsFpm)}`;
+ctx.font = '800 10.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+const pillW = ctx.measureText(label).width + 12, pillY = vy + 28;
+ctx.fillStyle = 'rgba(10,16,24,0.86)'; ctx.strokeStyle = inBand ? 'rgba(140,255,196,0.65)' : 'rgba(255,192,92,0.75)'; ctx.lineWidth = 1.2;
+ctx.beginPath(); ctx.roundRect(vx - pillW / 2, pillY - 8, pillW, 16, 4); ctx.fill(); ctx.stroke();
+ctx.fillStyle = inBand ? '#9effcc' : '#ffc864'; ctx.fillText(label, vx, pillY + 0.5);
 }

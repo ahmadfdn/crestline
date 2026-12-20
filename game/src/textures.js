@@ -1,49 +1,51 @@
 import*as THREE from'three';
 import{mulberry32}from'./math.js';
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];};
-const tx=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
-export function createTerrainTexture(sId){
-const[c,x]=mk(256,256),r=mulberry32(sId==='sera'?912:sId==='nubra'?408:517);
-x.fillStyle='#d4d9df';x.fillRect(0,0,256,256);x.lineWidth=1;
-for(let i=0;i<64;i++){const y=i*4;x.strokeStyle=i%2?'rgba(42,56,74,.12)':'rgba(255,255,255,.22)';x.beginPath();x.moveTo(0,y);x.lineTo(256,y+(r()-.5)*18);x.stroke();}
-for(let i=0;i<3600;i++){const w=1+r()*1.4;x.fillStyle=r()>.48?'rgba(255,255,255,.2)':'rgba(30,42,58,.14)';x.fillRect(r()*256,r()*256,w,w);}
-const t=tx(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(28,28);return t;
+const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];};
+const toTex=(canvas,rx=0,ry=0)=>{const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;if(rx){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);}return tex;};
+const speckle=(ctx,rng,count,w,h,light,dark,maxSz)=>{for(let i=0;i<count;i++){const sz=maxSz?1+rng()*maxSz:2;ctx.fillStyle=rng()>.5?light:dark;ctx.fillRect(rng()*w,rng()*h,sz,sz);}};
+const rect=(ctx,c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+export function createTerrainTexture(sectorId){
+const[canvas,ctx]=makeCanvas(256,256),rng=mulberry32(sectorId==='sera'?912:sectorId==='nubra'?408:517);
+rect(ctx,'#d4d9df',0,0,256,256);ctx.lineWidth=1;
+for(let i=0;i<64;i++){ctx.strokeStyle=i%2?'rgba(42,56,74,.12)':'rgba(255,255,255,.22)';ctx.beginPath();ctx.moveTo(0,i*4);ctx.lineTo(256,i*4+(rng()-.5)*18);ctx.stroke();}
+speckle(ctx,rng,3600,256,256,'rgba(255,255,255,.2)','rgba(30,42,58,.14)',1.4);return toTex(canvas,28,28);
 }
-export function createRunwayTexture(rn){
-const[c,x]=mk(256,1024),r=mulberry32(7331);x.fillStyle='#2d3540';x.fillRect(0,0,256,1024);
-for(let i=0;i<6000;i++){const w=1+r()*1.8;x.fillStyle=r()>.5?'rgba(255,255,255,.06)':'rgba(8,12,18,.2)';x.fillRect(r()*256,r()*1024,w,w);}
-for(let y=0;y<1024;y+=8){x.fillStyle='rgba(242,247,252,.6)';x.fillRect(0,y,8+r()*14,10);x.fillRect(256-(8+r()*14),y,22,10);}
-x.fillStyle='#f2ede0';x.fillRect(18,12,6,1000);x.fillRect(232,12,6,1000);
-for(let i=0;i<6;i++){const b=36+i*32;x.fillRect(b,896,16,84);x.fillRect(b,44,16,84);}
-x.fillStyle='#f5f0e1';x.font='900 74px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(rn,128,820);
-x.fillRect(62,690,32,58);x.fillRect(162,690,32,58);for(let y=160;y<740;y+=64)x.fillRect(123,y,10,36);
-for(let i=0;i<42;i++){x.fillStyle='rgba(12,15,20,.24)';x.fillRect(82+r()*92,520+r()*290,3+r()*4,30+r()*70);}
-const t=tx(c);t.anisotropy=4;return t;
+export function createRunwayTexture(rwyNum){
+const[canvas,ctx]=makeCanvas(256,1024),rng=mulberry32(7331);rect(ctx,'#2d3540',0,0,256,1024);
+speckle(ctx,rng,6000,256,1024,'rgba(255,255,255,.06)','rgba(8,12,18,.2)',1.8);
+ctx.fillStyle='rgba(242,247,252,.6)';for(let y=0;y<1024;y+=8){ctx.fillRect(0,y,8+rng()*14,10);ctx.fillRect(256-(8+rng()*14),y,22,10);}
+rect(ctx,'#f2ede0',18,12,6,1000);ctx.fillRect(232,12,6,1000);
+for(let i=0;i<6;i++){const bx=36+i*32;ctx.fillRect(bx,896,16,84);ctx.fillRect(bx,44,16,84);}
+ctx.font='900 74px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(rwyNum,128,820);
+ctx.fillRect(62,690,32,58);ctx.fillRect(162,690,32,58);for(let y=160;y<740;y+=64)ctx.fillRect(123,y,10,36);
+ctx.fillStyle='rgba(12,15,20,.24)';for(let i=0;i<42;i++)ctx.fillRect(82+rng()*92,520+rng()*290,3+rng()*4,30+rng()*70);
+const tex=toTex(canvas);tex.anisotropy=4;return tex;
 }
-export function createAircraftTexture(af){
-const[c,x]=mk(256,256),r=mulberry32(af.id.length*919);x.fillStyle=af.livery.primary;x.fillRect(0,0,256,256);
-for(let y=0;y<256;y+=2){x.fillStyle=r()>.5?'rgba(255,255,255,.08)':'rgba(18,26,38,.04)';x.fillRect(0,y,256,1);}
-x.fillStyle=af.livery.accent;x.fillRect(0,88,256,52);x.fillStyle=af.livery.stripe;x.fillRect(0,140,256,12);x.fillRect(0,76,256,8);
-x.strokeStyle='rgba(20,28,38,.28)';x.lineWidth=1.4;for(let p=32;p<256;p+=64){x.beginPath();x.moveTo(p,0);x.lineTo(p,256);x.stroke();}
-x.fillStyle='rgba(20,28,38,.24)';for(let p=38;p<256;p+=64)for(let y=12;y<256;y+=16)x.fillRect(p,y,2,2);
-x.fillStyle='#182230';x.font='800 32px monospace';x.fillText(af.code,18,206);return tx(c);
+export function createAircraftTexture(airframe){
+const[canvas,ctx]=makeCanvas(256,256),rng=mulberry32(airframe.id.length*919);rect(ctx,airframe.livery.primary,0,0,256,256);
+for(let y=0;y<256;y+=2){ctx.fillStyle=rng()>.5?'rgba(255,255,255,.08)':'rgba(18,26,38,.04)';ctx.fillRect(0,y,256,1);}
+rect(ctx,airframe.livery.accent,0,88,256,52);ctx.fillRect(0,22,256,14);rect(ctx,airframe.livery.stripe,0,140,256,12);ctx.fillRect(0,76,256,8);ctx.fillRect(0,36,256,5);
+ctx.strokeStyle='rgba(20,28,38,.28)';ctx.lineWidth=1.4;for(let px=32;px<256;px+=64){ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,256);ctx.stroke();}
+ctx.fillStyle='rgba(20,28,38,.24)';for(let px=38;px<256;px+=64)for(let py=12;py<256;py+=16)ctx.fillRect(px,py,2,2);
+ctx.fillStyle='#182230';ctx.font='900 38px monospace';ctx.fillText(airframe.code,18,206);ctx.fillText(airframe.code,124,62);return toTex(canvas);
 }
 export function createCloudTexture(){
-const[c,x]=mk(128,128),g=x.createRadialGradient(64,58,8,64,64,62);
-g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.5,'rgba(222,232,246,.62)');g.addColorStop(1,'rgba(196,210,232,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return tx(c);
+const[canvas,ctx]=makeCanvas(128,128),grad=ctx.createRadialGradient(64,58,8,64,64,62);
+grad.addColorStop(0,'rgba(255,255,255,.95)');grad.addColorStop(.5,'rgba(222,232,246,.62)');grad.addColorStop(1,'rgba(196,210,232,0)');
+ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);return toTex(canvas);
 }
 export function createApronTexture(){
-const[c,x]=mk(256,256),r=mulberry32(421);x.fillStyle='#4a5460';x.fillRect(0,0,256,256);
-for(let i=0;i<3200;i++){x.fillStyle=r()>.5?'rgba(255,255,255,.08)':'rgba(15,20,28,.16)';x.fillRect(r()*256,r()*256,2,2);}
-x.strokeStyle='rgba(22,28,36,.45)';x.lineWidth=2;for(let g=0;g<=256;g+=64){x.beginPath();x.moveTo(g,0);x.lineTo(g,256);x.stroke();x.beginPath();x.moveTo(0,g);x.lineTo(256,g);x.stroke();}
-x.strokeStyle='#e8a82c';x.lineWidth=5;x.setLineDash([16,12]);x.beginPath();x.moveTo(0,210);x.lineTo(256,210);x.stroke();const t=tx(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;
+const[canvas,ctx]=makeCanvas(512,512),rng=mulberry32(421);ctx.fillStyle='#4a5460';ctx.fillRect(0,0,512,512);
+speckle(ctx,rng,7500,512,512,'rgba(255,255,255,.09)','rgba(12,18,26,.2)',1.4);
+ctx.strokeStyle='rgba(18,24,32,.5)';ctx.lineWidth=3;for(let g=0;g<=512;g+=128){ctx.beginPath();ctx.moveTo(g,0);ctx.lineTo(g,512);ctx.moveTo(0,g);ctx.lineTo(512,g);ctx.stroke();}
+ctx.fillStyle='rgba(16,18,22,.22)';for(let i=0;i<6;i++)ctx.fillRect(80+i*62,140+rng()*80,26,180);
+for(let x=0;x<512;x+=32){ctx.fillStyle=x%64?'#161c24':'#f0a435';ctx.fillRect(x,438,32,14);}
+ctx.fillStyle='rgba(236,244,252,.36)';for(let x=0;x<512;x+=12)ctx.fillRect(x,0,14,14+rng()*18);
+return toTex(canvas,2,2);
 }
-export function createCorrugatedTexture(b='#c8bfb0',sm='#6e6659'){
-const[c,x]=mk(128,128),r=mulberry32(b.charCodeAt(1)*77);x.fillStyle=b;x.fillRect(0,0,128,128);
-for(let p=0;p<128;p+=8){x.fillStyle='rgba(255,255,255,.11)';x.fillRect(p,0,3,128);x.fillStyle='rgba(0,0,0,.14)';x.fillRect(p+4,0,2,128);}
-x.fillStyle=sm;x.fillRect(0,62,128,3);for(let i=0;i<600;i++){x.fillStyle=r()>.5?'rgba(255,255,255,.06)':'rgba(15,20,28,.1)';x.fillRect(r()*128,r()*128,2,2);}
-const t=tx(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1);return t;
+export function createCorrugatedTexture(base='#c8bfb0',seam='#6e6659'){
+const[canvas,ctx]=makeCanvas(128,128),rng=mulberry32(base.charCodeAt(1)*77);ctx.fillStyle=base;ctx.fillRect(0,0,128,128);
+for(let px=0;px<128;px+=8){ctx.fillStyle='rgba(255,255,255,.11)';ctx.fillRect(px,0,3,128);ctx.fillStyle='rgba(0,0,0,.14)';ctx.fillRect(px+4,0,2,128);}
+ctx.fillStyle=seam;ctx.fillRect(0,62,128,3);speckle(ctx,rng,600,128,128,'rgba(255,255,255,.06)','rgba(15,20,28,.1)',0);return toTex(canvas,2,1);
 }
-export function createWindsockTexture(){
-const[c,x]=mk(64,128);for(let i=0;i<5;i++){x.fillStyle=i%2?'#f7f4ec':'#ff551a';x.fillRect(0,i*26,64,26);}return tx(c);
-}
+export function createWindsockTexture(){const[canvas,ctx]=makeCanvas(64,128);for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#f7f4ec':'#ff551a';ctx.fillRect(0,i*26,64,26);}return toTex(canvas);}

@@ -7,67 +7,72 @@ import{drawAirspeedGauge,drawAltimeterGauge,drawAttitudeGauge,drawHeadingGauge,d
 import{drawMiniChart}from'./minimap-chart.js';
 import{renderAirframeSvg,renderCrewPortraitSvg,svgCheck,svgMute}from'./svg-illustrations.js';
 import{compassLabel,fmtClock,fmtInt,fmtPad3,metersToNm}from'./math.js';
-const $=id=>document.getElementById(id),st=(id,v)=>{const e=$(id);if(e&&e.textContent!==v)e.textContent=v;},ht=(id,v)=>{const e=$(id);if(e)e.innerHTML=v;},T=SORTIES.length;
-const gRow=g=>`<div class="goal-item"><span class="goal-box ${g.done?'done':''}">${g.done?svgCheck():''}</span><span>${g.label}</span></div>`;
-export function mountFlightHud(root,vm,h){
-const ck=vm==='cockpit',g=ck?92:60;
-const gs=['asi:AIRSPEED','att:ATTITUDE','alt:ALTIMETER','trn:TURN','hdg:HEADING','vsi:VERT SPD'].map(s=>{const[i,l]=s.split(':');return`<div class="gauge-slot"><canvas id="cv-${i}" width="${g}" height="${g}"></canvas><span>${l}</span></div>`;}).join('');
-const ks=[['W/S','PITCH'],['A/D','ROLL'],['Q/E','RUD'],['R/F','THR'],['V','FLAP'],['G','GEAR'],['H','HEAT'],['SPC','DROP'],['1/2','CALL'],['C','CAM'],['M','MUTE']].map(([k,l])=>`<span><span class="keycap">${k}</span>${l}</span>`).join('');
-root.innerHTML=`${ck?'<canvas id="cv-frost" width="1280" height="720" aria-hidden="true"></canvas><canvas id="cv-reticle" width="1280" height="720" aria-hidden="true"></canvas>':''}<header class="top-bar"><div class="brand-block"><div class="brand-title">CRESTLINE</div><div class="brand-sub" id="hud-sortie-sub">SORTIE 1/${T}</div></div><div class="storm-center"><div class="storm-meta"><div class="storm-label-row"><span>WHITEOUT FRONT</span><span id="hud-storm-state">BUILDING</span></div><div class="storm-bar"><div class="storm-bar-fill" id="hud-storm-fill" style="width:65%"></div></div><div class="premise-line">WIN: land ${T} sorties · LOSE: frame 0%, dry tanks, or whiteout</div></div><div class="storm-clock" id="hud-storm-clock">48:00</div></div><div class="top-right"><div class="stat-pill"><small>DELIVERED</small><strong id="hud-delivered">0/${T}</strong></div><div class="stat-pill"><small>SCORE</small><strong id="hud-score">0</strong></div><button class="btn-chip" id="btn-cam">${ck?'COCKPIT [C]':'CHASE [C]'}</button><button class="btn-chip" id="btn-ramp">RAMP</button><button class="btn-chip" id="btn-mute" aria-label="Toggle mute">${svgMute(false)}</button></div></header>${ck?'<div class="cockpit-top card-dark"><div class="ck-stat"><small>ALT</small><strong id="ck-alt">0 FT</strong></div><div class="ck-stat"><small>SPD</small><strong id="ck-spd">0 KT</strong></div><div class="ck-stat"><small>HDG</small><strong id="ck-hdg">270° W</strong></div><div class="ck-stat"><small>DENS ALT</small><strong id="ck-dalt">0 FT</strong></div></div>':'<div class="center-top"><div class="discipline-strip" id="hud-disc-strip"></div><div class="heading-tape card-dark" id="hud-hdg-tape">HEADING 270° W</div></div><div class="proj-tag" id="tag-rwy" style="display:none"></div><div class="proj-tag" id="tag-ring" style="display:none"></div>'}<aside class="col-left ${ck?'cockpit-side':''}"><section class="card-cream stage-card"><div class="stage-tag" id="hud-stage-tag">KHANGRI</div><div class="stage-title" id="hud-stage-title">CHECK RIDE</div><div class="goal-list" id="hud-goals"></div></section>${ck?'<section class="card-cream stage-card"><div class="stage-tag">LANDING CHECKLIST</div><div class="goal-list" id="ck-list"></div></section>':'<section class="card-cream chart-card"><canvas id="cv-chart" width="104" height="104"></canvas><div class="chart-footer"><span>CHART</span><span id="hud-dist-nm">0.6 NM</span></div></section>'}<section class="card-cream radio-card"><div id="hud-radio-portrait"></div><div class="radio-text"><small id="hud-radio-who">TENZIN</small><p id="hud-radio-line"></p></div></section></aside><aside class="col-right ${ck?'cockpit-side':''}"><section class="card-cream dmg-card"><div class="card-head"><span>AIRFRAME</span><span id="hud-frame-pct">100%</span></div><div class="dmg-svg-wrap" id="hud-airframe-svg"></div><div class="dmg-notes" id="hud-dmg-notes"></div><div class="fuel-head"><span>FUEL & THIN AIR</span><span class="fuel-big" id="hud-fuel-pct">85%</span></div><div class="fuel-bar"><div class="fuel-bar-fill" id="hud-fuel-fill" style="width:85%"></div></div><div class="fuel-sub" id="hud-fuel-sub"></div></section><section class="card-dark decision-card" id="hud-decision" style="display:none"></section></aside><div class="callout-banner ${ck?'cockpit-callout':''}" id="hud-callout" style="display:none"><div class="callout-main" id="hud-callout-main"></div><div class="callout-sub" id="hud-callout-sub"></div></div><footer class="${ck?'cockpit-panel':'bottom-console'}"><div class="${ck?'cockpit-gauges':'console-main'}">${ck?'':'<div class="console-id"><strong id="hud-ac-code">CL-07</strong><span id="hud-ac-name">KESTREL ST-4</span><div id="hud-ac-mini"></div></div>'}<div class="six-pack">${gs}</div><div class="annunciators" id="hud-anns"></div><div class="throttle-box"><div class="lever-row"><span>THR</span><span id="hud-thr-pct">62%</span></div><div class="lever-track"><div class="lever-fill-thr" id="hud-thr-fill" style="width:62%"></div></div><div class="lever-row"><span>ICE</span><span id="hud-ice-pct">0%</span></div><div class="lever-track"><div class="lever-fill-carb" id="hud-ice-fill" style="width:0%"></div></div></div></div><div class="key-strip">${ks}</div></footer>`;
-$('btn-cam')?.addEventListener('click',()=>h.onToggleView());$('btn-ramp')?.addEventListener('click',()=>h.onOpenRamp());$('btn-mute')?.addEventListener('click',()=>h.onToggleMute());
+const el=id=>document.getElementById(id),setText=(id,val)=>{const node=el(id);if(node&&node.textContent!==val)node.textContent=val;};
+const drawIf=(id,fn,...args)=>{const node=el(id);if(node)fn(node,...args);};
+const setHtml=(id,val)=>{const node=el(id);if(node)node.innerHTML=val;},setBar=(id,pct,bg)=>{const node=el(id);if(node){node.style.width=`${pct}%`;if(bg)node.style.background=bg;}};
+const TOTAL=SORTIES.length;
+const pair=(cls,lbl,id,unit='')=>`<div class="${cls}"><small>${lbl}</small><strong id="${id}"></strong>${unit?`<span>${unit}</span>`:''}</div>`;
+const lever=(lbl,pctId,fillId,cls)=>`<div class="lever-row"><span>${lbl}</span><span id="${pctId}">0%</span></div><div class="lever-track"><div class="${cls}" id="${fillId}"></div></div>`;
+const goalRow=goal=>`<div class="goal-item"><span class="goal-box ${goal.done?'done':''}">${goal.done?svgCheck():''}</span><span>${goal.label}</span></div>`;
+const DMG_SPEC=[['engine','ENG','pwr cap','dmg-bad'],['leftFlap','L FLAP','roll L','dmg-warn'],['rightFlap','R FLAP','roll R','dmg-warn'],['leftAileron','L AIL','drag','dmg-warn'],['gear','GEAR','soft','dmg-warn'],['airframe','FRAME','stress','dmg-bad']];
+const KEYS=[['W/S','PITCH'],['A/D','ROLL'],['Q/E','RUD'],['R/F','THR'],['V','FLAP'],['G','GEAR'],['H','HEAT'],['SPC','DROP'],['1/2','CALL'],['C','CAM'],['M','MUTE']];
+const GAUGES=[['asi','AIRSPEED'],['att','ATTITUDE'],['alt','ALTIMETER'],['trn','TURN'],['hdg','HEADING'],['vsi','VERT SPD']];
+export function mountFlightHud(root,viewMode,handlers){
+const isCk=viewMode==='cockpit',sz=isCk?92:60,sideCls=isCk?'cockpit-side':'';
+const gauges=GAUGES.map(([id,lbl])=>`<div class="gauge-slot"><canvas id="cv-${id}" width="${sz}" height="${sz}"></canvas><span>${lbl}</span></div>`).join('');
+const keys=KEYS.map(([key,lbl])=>`<span><span class="keycap">${key}</span>${lbl}</span>`).join('');
+const overlays=isCk?'<canvas id="cv-frost" width="1280" height="720" aria-hidden="true"></canvas><canvas id="cv-reticle" width="1280" height="720" aria-hidden="true"></canvas>':'';
+const sec=(cls,html)=>`<section class="${cls}">${html}</section>`;
+const center=isCk?`<div class="cockpit-top card-dark">${pair('ck-stat','ALT','ck-alt')}${pair('ck-stat','SPD','ck-spd')}${pair('ck-stat','HDG','ck-hdg')}${pair('ck-stat','DENS ALT','ck-dalt')}</div>`:`<div class="center-top"><div class="discipline-strip" id="hud-disc-strip"></div><div class="heading-tape card-dark" id="hud-hdg-tape"></div></div>${pair('tape-side tape-left card-dark','SPEED','hud-spd-val','KT')}${pair('tape-side tape-right card-dark','ALT','hud-alt-val','FT')}<div class="proj-tag" id="tag-rwy" style="display:none"></div><div class="proj-tag" id="tag-ring" style="display:none"></div>`;
+const leftMid=isCk?sec('card-cream stage-card','<div class="stage-tag">LANDING CHECKLIST</div><div class="goal-list" id="ck-list"></div>'):sec('card-cream chart-card','<canvas id="cv-chart" width="104" height="104"></canvas><div class="chart-footer"><span>CHART</span><span id="hud-dist-nm"></span></div>');
+const brandId=isCk?'':'<div class="console-id"><strong id="hud-ac-code"></strong><span id="hud-ac-name"></span><div id="hud-ac-mini"></div></div>';
+root.innerHTML=`${overlays}<header class="top-bar"><div class="brand-block"><div class="brand-title">CRESTLINE</div><div class="brand-sub" id="hud-sortie-sub"></div></div><div class="storm-center"><div class="storm-meta"><div class="storm-label-row"><span>WHITEOUT FRONT</span><span id="hud-storm-state"></span></div><div class="storm-bar"><div class="storm-bar-fill" id="hud-storm-fill"></div></div><div class="premise-line">WIN: land ${TOTAL} sorties · LOSE: frame 0%, dry tanks, or whiteout</div></div><div class="storm-clock" id="hud-storm-clock"></div></div><div class="top-right">${pair('stat-pill','DELIVERED','hud-delivered')}${pair('stat-pill','SCORE','hud-score')}<button class="btn-chip" id="btn-cam">${isCk?'COCKPIT [C]':'CHASE [C]'}</button><button class="btn-chip" id="btn-ramp">RAMP</button><button class="btn-chip" id="btn-mute" aria-label="Toggle mute">${svgMute(false)}</button></div></header>${center}<aside class="col-left ${sideCls}">${sec('card-cream stage-card','<div class="stage-tag" id="hud-stage-tag"></div><div class="stage-title" id="hud-stage-title"></div><div class="goal-list" id="hud-goals"></div>')}${leftMid}${sec('card-cream radio-card','<div id="hud-radio-portrait"></div><div class="radio-text"><small id="hud-radio-who"></small><p id="hud-radio-line"></p></div>')}</aside><aside class="col-right ${sideCls}">${sec('card-cream dmg-card','<div class="card-head"><span>AIRFRAME</span><span id="hud-frame-pct"></span></div><div class="dmg-svg-wrap" id="hud-airframe-svg"></div><div class="dmg-notes" id="hud-dmg-notes"></div><div class="fuel-head"><span>FUEL & THIN AIR</span><span class="fuel-big" id="hud-fuel-pct"></span></div><div class="fuel-bar"><div class="fuel-bar-fill" id="hud-fuel-fill"></div></div><div class="fuel-sub" id="hud-fuel-sub"></div>')}<section class="card-dark decision-card" id="hud-decision" style="display:none"></section></aside><div class="callout-banner ${isCk?'cockpit-callout':''}" id="hud-callout" style="display:none"><div class="callout-main" id="hud-callout-main"></div><div class="callout-sub" id="hud-callout-sub"></div></div><footer class="${isCk?'cockpit-panel':'bottom-console'}"><div class="${isCk?'cockpit-gauges':'console-main'}">${brandId}<div class="six-pack">${gauges}</div><div class="annunciators" id="hud-anns"></div><div class="throttle-box">${lever('THR','hud-thr-pct','hud-thr-fill','lever-fill-thr')}${lever('ICE','hud-ice-pct','hud-ice-fill','lever-fill-carb')}</div></div><div class="key-strip">${keys}</div></footer>`;
+el('btn-cam')?.addEventListener('click',()=>handlers.onToggleView());el('btn-ramp')?.addEventListener('click',()=>handlers.onOpenRamp());el('btn-mute')?.addEventListener('click',()=>handlers.onToggleMute());
 }
-function placeTag(id,ws,wp,dx,dy,minX,maxX,html){
-const el=$(id);if(!el)return;
-const p=ws&&wp?ws.projectToScreen(wp):null;
-if(p&&p.x>200&&p.x<1060&&p.y>105&&p.y<540){el.style.display='block';el.style.left=`${Math.round(Math.min(Math.max(p.x+dx,minX),maxX))}px`;el.style.top=`${Math.round(Math.max(p.y+dy,165))}px`;el.innerHTML=html;}else el.style.display='none';
+function placeTag(id,worldScene,worldPos,dx,dy,minX,maxX,html){
+const tag=el(id);if(!tag)return;const pt=worldScene&&worldPos?worldScene.projectToScreen(worldPos):null;
+if(pt&&pt.x>200&&pt.x<1060&&pt.y>105&&pt.y<540){tag.style.display='block';tag.style.left=`${Math.round(Math.min(Math.max(pt.x+dx,minX),maxX))}px`;tag.style.top=`${Math.round(Math.max(pt.y+dy,165))}px`;tag.innerHTML=html;}else tag.style.display='none';
 }
-export function updateFlightHud(s,ws,h){
-const{flight:f,sortie:srt,sector:sct,airframe:af0,campaign:c,metrics:m,rings,drops,viewMode:vm}=s;
-const sr=Math.max(0,Math.min(1,1-c.stormRemainingSec/3840)),af=getAirfieldForSector(sct.id),tz=af.centerZ+af.lengthM*.5,dNm=metersToNm(Math.max(0,f.z-tz)),rd=Math.round;
-st('hud-sortie-sub',`SORTIE ${srt.id}/${T} · ${srt.name}`);st('hud-storm-clock',fmtClock(c.stormRemainingSec));
-st('hud-storm-state',c.stormRemainingSec<900?'WHITEOUT IMMINENT':c.stormRemainingSec<2100?'SQUALL CLOSING':'STORM BUILDING');
-const sf=$('hud-storm-fill');if(sf)sf.style.width=`${rd(sr*100)}%`;
-st('hud-delivered',`${c.sortieResults.length}/${T}`);st('hud-score',fmtInt(c.totalScore+m.sortieScore));ht('btn-mute',svgMute(s.muted));
-const hdg=`${fmtPad3(f.headingDeg)}° ${compassLabel(f.headingDeg)}`;
-if(vm==='cockpit'){
-st('ck-alt',`${fmtInt(f.mslFt)} FT`);st('ck-spd',`${rd(f.speedKt)} KT`);st('ck-hdg',hdg);st('ck-dalt',`${fmtInt(f.densityAltFt)} FT`);
-drawWindshieldFrost($('cv-frost'),f.icingPct);drawCockpitReticle($('cv-reticle'),f,srt);
+export function updateFlightHud(state,worldScene,handlers){
+const{flight,sortie,sector,airframe,campaign,metrics,rings,drops,viewMode}=state;
+const stormRatio=Math.max(0,Math.min(1,1-campaign.stormRemainingSec/3840)),field=getAirfieldForSector(sector.id),thrZ=field.centerZ+field.lengthM*.5;
+const distNm=metersToNm(Math.max(0,flight.z-thrZ)),round=Math.round;
+setText('hud-sortie-sub',`SORTIE ${sortie.id}/${TOTAL} · ${sortie.name}`);setText('hud-storm-clock',fmtClock(campaign.stormRemainingSec));
+setText('hud-storm-state',campaign.stormRemainingSec<900?'WHITEOUT IMMINENT':campaign.stormRemainingSec<2100?'SQUALL CLOSING':'STORM BUILDING');
+setBar('hud-storm-fill',round(stormRatio*100));setText('hud-delivered',`${campaign.sortieResults.length}/${TOTAL}`);
+setText('hud-score',fmtInt(campaign.totalScore+metrics.sortieScore));setHtml('btn-mute',svgMute(state.muted));
+const headingText=`${fmtPad3(flight.headingDeg)}° ${compassLabel(flight.headingDeg)}`;
+if(viewMode==='cockpit'){
+setText('ck-alt',`${fmtInt(flight.mslFt)} FT`);setText('ck-spd',`${round(flight.speedKt)} KT`);setText('ck-hdg',headingText);setText('ck-dalt',`${fmtInt(flight.densityAltFt)} FT`);
+drawWindshieldFrost(el('cv-frost'),flight.icingPct);drawCockpitReticle(el('cv-reticle'),flight,sortie);
 }else{
-const tr=getDisciplineTier(m.disciplineStreak);
-ht('hud-disc-strip',DISCIPLINE_TIERS.map((t,i)=>`<div class="disc-tier ${i===tr?'active':''}">${t.label} x${t.mult}</div>`).join(''));
-st('hud-hdg-tape',`HEADING ${hdg}`);
-placeTag('tag-rwy',ws,{x:af.centerX,y:af.baseY+26,z:tz},-135,-10,310,760,`<strong>RWY ${af.rwyNum} · ${af.name}</strong>${dNm.toFixed(1)} NM · XW ${rd(Math.abs(f.crosswindKt))} KT`);
-const nr=rings.find(r=>!r.cleared);
-placeTag('tag-ring',ws,nr?{x:nr.x,y:nr.y+22,z:nr.z}:null,88,-12,490,960,nr?`<strong>RING ${nr.id}/${rings.length}</strong>${srt.speedBand[0]}-${srt.speedBand[1]} KT · ${rd(Math.hypot(f.x-nr.x,f.y-nr.y,f.z-nr.z))} M`:'');
+const tier=getDisciplineTier(metrics.disciplineStreak);
+setHtml('hud-disc-strip',DISCIPLINE_TIERS.map((item,idx)=>`<div class="disc-tier ${idx===tier?'active':''}">${item.label} x${item.mult}</div>`).join(''));
+setText('hud-hdg-tape',`HEADING ${headingText}`);setText('hud-spd-val',String(round(flight.speedKt)));setText('hud-alt-val',fmtInt(flight.mslFt));
+placeTag('tag-rwy',worldScene,{x:field.centerX,y:field.baseY+26,z:thrZ},-135,-10,320,760,`<strong>RWY ${field.rwyNum} · ${field.name}</strong>${distNm.toFixed(1)} NM · XW ${round(Math.abs(flight.crosswindKt))} KT`);
+const next=rings.find(item=>!item.cleared);
+placeTag('tag-ring',worldScene,next?{x:next.x,y:next.y+22,z:next.z}:null,88,-12,490,920,next?`<strong>RING ${next.id}/${rings.length}</strong>${sortie.speedBand[0]}-${sortie.speedBand[1]} KT · ${round(Math.hypot(flight.x-next.x,flight.y-next.y,flight.z-next.z))} M`:'');
 }
-st('hud-stage-tag',`${sct.label} · ${af.rwyNum}`);st('hud-stage-title',srt.name);
-ht('hud-goals',[{label:`Rings (${m.ringsCleared}/${rings.length})`,done:m.ringsCleared>=rings.length},{label:srt.type==='drop'?`Drops (${m.dropsDelivered}/${drops.length})`:`Speed gates (${m.ringsOnSpeed}/${rings.length})`,done:(srt.type==='drop'&&m.dropsDelivered>=drops.length)||m.ringsOnSpeed>=Math.ceil(rings.length*.7)},{label:`Land ${af.name} ${af.rwyNum}`,done:f.landed}].map(gRow).join(''));
-ht('ck-list',[{label:`GEAR ${f.gearDown||af0.hasSkis?'DOWN':'UP'}`,done:f.gearDown||af0.hasSkis},{label:`FLAPS ${f.flaps}/2`,done:f.flaps===2},{label:`CARB HEAT ${f.carbHeat?'ON':'OFF'}`,done:f.carbHeat||f.icingPct<10},{label:`SPD ${rd(f.speedKt)} KT`,done:f.speedKt<=srt.speedBand[1]}].map(gRow).join(''));
-if($('cv-chart'))drawMiniChart($('cv-chart'),f,sct,rings,sr);st('hud-dist-nm',`${dNm.toFixed(1)} NM`);
-const cw=CREW[m.radioSpeaker]??CREW.tenzin;ht('hud-radio-portrait',renderCrewPortraitSvg(cw));st('hud-radio-who',`${cw.name} · ${cw.role}`);st('hud-radio-line',m.radioLine);
-st('hud-frame-pct',`${getAirframeOverallPct(f.damage)}%`);ht('hud-airframe-svg',renderAirframeSvg(f.damage));
-const d=f.damage,ns=[];
-if(d.engine<85)ns.push(`<div class="dmg-bad">ENG ${rd(d.engine)}% · pwr cap</div>`);
-if(d.leftFlap<85)ns.push(`<div class="dmg-warn">L FLAP ${rd(d.leftFlap)}% · roll L</div>`);
-if(d.rightFlap<85)ns.push(`<div class="dmg-warn">R FLAP ${rd(d.rightFlap)}% · roll R</div>`);
-if(d.leftAileron<85)ns.push(`<div class="dmg-warn">L AIL ${rd(d.leftAileron)}% · drag</div>`);
-if(d.gear<85)ns.push(`<div class="dmg-warn">GEAR ${rd(d.gear)}% · soft</div>`);
-if(d.airframe<85)ns.push(`<div class="dmg-bad">FRAME ${rd(d.airframe)}% · stress</div>`);
-if(f.engineTempC>185)ns.push(`<div class="dmg-bad">HOT ${rd(f.engineTempC)}°C</div>`);
-ht('hud-dmg-notes',(ns.length?ns:['<div class="dmg-ok">ALL NOMINAL</div>']).slice(0,3).join(''));
-const fp=rd((f.fuelKg/f.maxFuelKg)*100);st('hud-fuel-pct',`${fp}%`);
-const ff=$('hud-fuel-fill');if(ff){ff.style.width=`${fp}%`;ff.style.background=fp<20?'#e04a2b':fp<45?'#f0a435':'#2fa85a';}
-ht('hud-fuel-sub',`${rd(f.fuelKg)} KG · ${rd(f.fuelKg/Math.max(.4,f.fuelFlowKgMin))} MIN · ${c.installedRefits.length}/${REFITS.length} REFITS<br/>DA ${fmtInt(f.densityAltFt)} FT · STALL ${rd(f.stallKt)} KT`);
-const dec=$('hud-decision');if(dec){if(m.activeDecision){const a=m.activeDecision;dec.style.display='block';dec.innerHTML=`<div class="decision-title">${a.title}</div><div class="decision-desc">${a.desc}</div><button class="decision-btn" data-choice="1"><span class="keycap">1</span>${a.opt1}</button><button class="decision-btn" data-choice="2"><span class="keycap">2</span>${a.opt2}</button>`;dec.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>h.onDecision(Number(b.dataset.choice))));}else dec.style.display='none';}
-const co=$('hud-callout');if(co){if(m.calloutTimer>0&&m.calloutText){co.style.display='block';st('hud-callout-main',m.calloutText);st('hud-callout-sub',m.calloutSub);}else co.style.display='none';}
-st('hud-ac-code',af0.code);st('hud-ac-name',af0.name);st('hud-ac-mini',`${rd(f.speedKt)} KT · ${fmtInt(f.mslFt)} FT`);
-if($('cv-asi'))drawAirspeedGauge($('cv-asi'),f.speedKt,f.stallKt,srt.speedBand);
-if($('cv-att'))drawAttitudeGauge($('cv-att'),f.pitchRad,f.rollRad);
-if($('cv-alt'))drawAltimeterGauge($('cv-alt'),f.mslFt);
-if($('cv-trn'))drawTurnCoordGauge($('cv-trn'),f.rollRad,f.slipDeg);
-if($('cv-hdg'))drawHeadingGauge($('cv-hdg'),f.headingDeg,af.headingDeg);
-if($('cv-vsi'))drawVsiGauge($('cv-vsi'),f.vsFpm);
-ht('hud-anns',[[f.gearDown||af0.hasSkis?'GEAR DN':'GEAR UP',f.gearDown||af0.hasSkis?'on-green':''],[`FLAPS ${f.flaps}`,f.flaps?'on-amber':''],['CARB HEAT',f.carbHeat?'on-amber':''],['ICE WARN',f.icingPct>15?'on-red':''],['LOW FUEL',fp<20?'on-red':''],['STALL',f.stalling?'on-red':'']].map(([l,cl])=>`<div class="ann ${cl}">${l}</div>`).join(''));
-st('hud-thr-pct',`${rd(f.throttle*100)}%`);const tf=$('hud-thr-fill');if(tf)tf.style.width=`${rd(f.throttle*100)}%`;
-st('hud-ice-pct',`${rd(f.icingPct)}%`);const icf=$('hud-ice-fill');if(icf)icf.style.width=`${rd(f.icingPct)}%`;
+setText('hud-stage-tag',`${sector.label} · ${field.rwyNum}`);setText('hud-stage-title',sortie.name);
+setHtml('hud-goals',[{label:`Rings (${metrics.ringsCleared}/${rings.length})`,done:metrics.ringsCleared>=rings.length},{label:sortie.type==='drop'?`Drops (${metrics.dropsDelivered}/${drops.length})`:`Speed gates (${metrics.ringsOnSpeed}/${rings.length})`,done:(sortie.type==='drop'&&metrics.dropsDelivered>=drops.length)||metrics.ringsOnSpeed>=Math.ceil(rings.length*.7)},{label:`Land ${field.name} ${field.rwyNum}`,done:flight.landed}].map(goalRow).join(''));
+setHtml('ck-list',[{label:`GEAR ${flight.gearDown||airframe.hasSkis?'DOWN':'UP'}`,done:flight.gearDown||airframe.hasSkis},{label:`FLAPS ${flight.flaps}/2`,done:flight.flaps===2},{label:`CARB HEAT ${flight.carbHeat?'ON':'OFF'}`,done:flight.carbHeat||flight.icingPct<10},{label:`SPD ${round(flight.speedKt)} KT`,done:flight.speedKt<=sortie.speedBand[1]}].map(goalRow).join(''));
+drawIf('cv-chart',drawMiniChart,flight,sector,rings,stormRatio);setText('hud-dist-nm',`${distNm.toFixed(1)} NM`);
+const speaker=CREW[metrics.radioSpeaker]??CREW.tenzin;setHtml('hud-radio-portrait',renderCrewPortraitSvg(speaker));
+setText('hud-radio-who',`${speaker.name} · ${speaker.role}`);setText('hud-radio-line',metrics.radioLine);
+setText('hud-frame-pct',`${getAirframeOverallPct(flight.damage)}%`);setHtml('hud-airframe-svg',renderAirframeSvg(flight.damage));
+const notes=DMG_SPEC.filter(([key])=>flight.damage[key]<85).map(([key,lbl,desc,cls])=>`<div class="${cls}">${lbl} ${round(flight.damage[key])}% · ${desc}</div>`);
+if(flight.engineTempC>185)notes.push(`<div class="dmg-bad">HOT ${round(flight.engineTempC)}°C</div>`);
+setHtml('hud-dmg-notes',(notes.length?notes:['<div class="dmg-ok">ALL NOMINAL</div>']).slice(0,3).join(''));
+const fuelPct=round((flight.fuelKg/flight.maxFuelKg)*100);setText('hud-fuel-pct',`${fuelPct}%`);
+setBar('hud-fuel-fill',fuelPct,fuelPct<20?'#e04a2b':fuelPct<45?'#f0a435':'#2fa85a');
+setHtml('hud-fuel-sub',`${round(flight.fuelKg)} KG · ${round(flight.fuelKg/Math.max(.4,flight.fuelFlowKgMin))} MIN · ${campaign.installedRefits.length}/${REFITS.length} REFITS<br/>DA ${fmtInt(flight.densityAltFt)} FT · STALL ${round(flight.stallKt)} KT`);
+const decBox=el('hud-decision');
+if(decBox){if(metrics.activeDecision){const dec=metrics.activeDecision;decBox.style.display='block';decBox.innerHTML=`<div class="decision-title">${dec.title}</div><div class="decision-desc">${dec.desc}</div><button class="decision-btn" data-choice="1"><span class="keycap">1</span>${dec.opt1}</button><button class="decision-btn" data-choice="2"><span class="keycap">2</span>${dec.opt2}</button>`;decBox.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>handlers.onDecision(Number(btn.dataset.choice))));}else decBox.style.display='none';}
+const callout=el('hud-callout');if(callout){if(metrics.calloutTimer>0&&metrics.calloutText){callout.style.display='block';setText('hud-callout-main',metrics.calloutText);setText('hud-callout-sub',metrics.calloutSub);}else callout.style.display='none';}
+setText('hud-ac-code',airframe.code);setText('hud-ac-name',airframe.name);setText('hud-ac-mini',`${round(flight.speedKt)} KT · ${fmtInt(flight.mslFt)} FT`);
+drawIf('cv-asi',drawAirspeedGauge,flight.speedKt,flight.stallKt,sortie.speedBand);drawIf('cv-att',drawAttitudeGauge,flight.pitchRad,flight.rollRad);drawIf('cv-alt',drawAltimeterGauge,flight.mslFt);drawIf('cv-trn',drawTurnCoordGauge,flight.rollRad,flight.slipDeg);drawIf('cv-hdg',drawHeadingGauge,flight.headingDeg,field.headingDeg);drawIf('cv-vsi',drawVsiGauge,flight.vsFpm);
+const gearOk=flight.gearDown||airframe.hasSkis;
+setHtml('hud-anns',[[gearOk?'GEAR DN':'GEAR UP',gearOk?'on-green':''],[`FLAPS ${flight.flaps}`,flight.flaps?'on-amber':''],['CARB HEAT',flight.carbHeat?'on-amber':''],['ICE WARN',flight.icingPct>15?'on-red':''],['LOW FUEL',fuelPct<20?'on-red':''],['STALL',flight.stalling?'on-red':'']].map(([lbl,cls])=>`<div class="ann ${cls}">${lbl}</div>`).join(''));
+setText('hud-thr-pct',`${round(flight.throttle*100)}%`);setBar('hud-thr-fill',round(flight.throttle*100));
+setText('hud-ice-pct',`${round(flight.icingPct)}%`);setBar('hud-ice-fill',round(flight.icingPct));
 }

@@ -1,40 +1,31 @@
-import { AIRFRAMES, CREW, REFITS, SORTIES } from './config.js';
-import { FAMILY_COLORS } from './palette.js';
-import { getAirframeOverallPct } from './flight-model.js';
-import { buildTurnaroundOptions } from './turnaround-ramp.js';
-import { renderAirframeSvg, renderAirframeThumbSvg, renderCrewPortraitSvg, renderFamilyIconSvg } from './svg-illustrations.js';
-import { fmtClock, fmtInt } from './math.js';
-export function mountRampHud(root, st, ws, h) {
-const { campaign: c, airframe: af, flight: f, sortie: srt } = st;
-const opts = buildTurnaroundOptions(c, af, f.damage), mech = CREW.pemba, picked = Boolean(st.turnaroundPicked);
-const rows = SORTIES.map((s, i) => {
-const r = c.sortieResults.find(x => x.id === s.id), nx = i === c.sortieIndex;
-return `<div class="sortie-row ${nx ? 'next' : ''}"><span>${s.code}</span><span>${s.name}</span><span class="grade-chip ${r ? (r.grade === 'S' ? 'done-s' : 'done-a') : ''}">${r ? r.grade : nx ? 'NEXT' : '·'}</span></div>`;
-}).join('');
-const afB = AIRFRAMES.map((a, i) => `<button class="af-btn ${i === c.airframeIndex ? 'active' : ''}" data-af="${i}">${renderAirframeThumbSvg(a)}<span>${a.name}<br/>${a.maxTakeoffKg} KG · ${a.cruiseKt} KT</span></button>`).join('');
-const arm = REFITS.map(r => {
-const on = c.installedRefits.includes(r.id);
-return `<div class="arm-cell ${on ? 'on' : ''}" style="${on ? `background:${FAMILY_COLORS[r.icon] || '#1b6e3a'};border-color:#111822` : ''}" title="${r.name}: ${r.desc}">${renderFamilyIconSvg(r.icon, 10)}<span>${r.code}</span></div>`;
-}).join('');
-const cards = opts.map((o, i) => `<button class="card-cream turn-card" style="animation-delay:${i * 40}ms" data-turn="${o.kind}" ${picked ? 'disabled' : ''}><div class="turn-head"><span class="turn-ico" style="background:${FAMILY_COLORS[o.icon] || '#1b2636'}">${renderFamilyIconSvg(o.icon, 15)}</span><div><h3><span class="keycap">${o.key}</span>${o.title}</h3><div class="turn-stat">${o.stat}</div></div></div><div class="turn-desc">${o.detail}</div><div class="turn-cost">${picked ? 'LOCKED (1 PICK)' : `-${o.costMin} MIN WHITEOUT`}</div></button>`).join('');
-const wtP = Math.min(100, Math.round((f.totalWeightKg / af.maxTakeoffKg) * 100));
-root.innerHTML = `<div class="ramp-screen"><header class="ramp-header card-dark"><div><div class="ramp-title">TURNAROUND · ${af.name}</div><div class="premise-line">PICK 1 OF 3 — EVERY MINUTE ON THE RAMP BRINGS THE WHITEOUT CLOSER</div></div><div class="storm-clock">${fmtClock(c.stormRemainingSec)}</div></header><div class="ramp-mid"><aside class="ramp-col card-cream"><div class="card-head"><span>SORTIE BOARD</span><span>${c.sortieResults.length}/${SORTIES.length}</span></div><div class="sortie-list">${rows}</div><div class="radio-card" style="padding:3px 0 0">${renderCrewPortraitSvg(mech)}<div class="radio-text"><small>${mech.name} · ${mech.role}</small><p>Top tanks or patch the strut — not both.</p></div></div></aside><aside class="ramp-col card-cream"><div class="card-head"><span>AIRFRAME</span><span>${getAirframeOverallPct(f.damage)}%</span></div><div class="dmg-svg-wrap">${renderAirframeSvg(f.damage)}</div><div class="dmg-notes"><div class="${f.damage.engine < 85 ? 'dmg-bad' : 'dmg-ok'}">ENG ${Math.round(f.damage.engine)}% · GEAR ${Math.round(f.damage.gear)}% · L FLAP ${Math.round(f.damage.leftFlap)}%</div></div><div class="fuel-sub"><strong>WT ${fmtInt(f.totalWeightKg)} / ${fmtInt(af.maxTakeoffKg)} KG</strong><div class="fuel-bar"><div class="fuel-bar-fill" style="width:${wtP}%;background:${wtP > 88 ? '#e04a2b' : '#248a9c'}"></div></div>STALL ${Math.round(f.stallKt)} KT · ARMORY ${c.installedRefits.length}/${REFITS.length}<div class="armory-strip">${arm}</div></div><div class="airframe-pills">${afB}</div><button class="btn-launch" id="btn-launch">LAUNCH ${srt.code} [ENTER]</button></aside></div><div class="ramp-cards">${cards}</div></div><div class="proj-tag hud-interactive" id="pin-eng" style="display:none"></div><div class="proj-tag hud-interactive" id="pin-flap" style="display:none"></div><div class="proj-tag hud-interactive" id="pin-gear" style="display:none"></div>`;
-root.querySelectorAll('[data-turn]').forEach(b => b.addEventListener('click', () => { const ch = opts.find(o => o.kind === b.dataset.turn); if (ch) h.onTurnaround(ch); }));
-root.querySelectorAll('[data-af]').forEach(b => b.addEventListener('click', () => h.onSelectAirframe(Number(b.dataset.af))));
-root.querySelector('#btn-launch')?.addEventListener('click', () => h.onLaunch());
-updateRampPins(st, ws);
+import{AIRFRAMES,CREW,REFITS,SORTIES}from'./config.js';
+import{FAMILY_COLORS}from'./palette.js';
+import{getAirframeOverallPct}from'./flight-model.js';
+import{buildTurnaroundOptions}from'./turnaround-ramp.js';
+import{renderAirframeSvg,renderAirframeThumbSvg,renderCrewPortraitSvg,renderFamilyIconSvg}from'./svg-illustrations.js';
+import{fmtClock,fmtInt}from'./math.js';
+export function mountRampHud(root,state,worldScene,handlers){
+const{campaign,airframe,flight,sortie}=state,opts=buildTurnaroundOptions(campaign,airframe,flight.damage),mech=CREW.pemba,picked=!!state.turnaroundPicked;
+const rows=SORTIES.map((srt,idx)=>{const res=campaign.sortieResults.find(row=>row.id===srt.id),next=idx===campaign.sortieIndex;return`<div class="sortie-row ${next?'next':''}"><span>${srt.code}</span><span>${srt.name}</span><span class="grade-chip ${res?(res.grade==='S'?'done-s':'done-a'):''}">${res?res.grade:next?'NEXT':'·'}</span></div>`;}).join('');
+const frames=AIRFRAMES.map((af,idx)=>`<button class="af-btn ${idx===campaign.airframeIndex?'active':''}" data-af="${idx}">${renderAirframeThumbSvg(af)}<span>${af.name}<br/>${fmtInt(af.maxTakeoffKg)} KG · ${af.cruiseKt} KT</span></button>`).join('');
+const armory=REFITS.map(refit=>{const on=campaign.installedRefits.includes(refit.id);return`<div class="arm-cell ${on?'on':''}" style="${on?`background:${FAMILY_COLORS[refit.icon]||'#1b6e3a'};border-color:#111822`:''}" title="${refit.name}: ${refit.desc}">${renderFamilyIconSvg(refit.icon,10)}<span>${refit.code}</span></div>`;}).join('');
+const cards=opts.map((opt,idx)=>`<button class="card-cream turn-card" style="animation-delay:${idx*40}ms" data-turn="${opt.kind}" ${picked?'disabled':''}><div class="turn-head"><span class="turn-ico" style="background:${FAMILY_COLORS[opt.icon]||'#1b2636'}">${renderFamilyIconSvg(opt.icon,15)}</span><div><h3><span class="keycap">${opt.key}</span>${opt.title}</h3><div class="turn-stat">${opt.stat}</div></div></div><div class="turn-desc">${opt.detail}</div><div class="turn-cost">${picked?'LOCKED (1 PICK)':`-${opt.costMin} MIN WHITEOUT`}</div></button>`).join('');
+const weightPct=Math.min(100,Math.round(flight.totalWeightKg/airframe.maxTakeoffKg*100));
+root.innerHTML=`<div class="ramp-screen"><header class="ramp-header card-dark"><div><div class="ramp-title">TURNAROUND · ${airframe.name}</div><div class="premise-line">PICK 1 OF 3 — EVERY MINUTE ON THE RAMP BRINGS THE WHITEOUT CLOSER</div></div><div class="storm-clock">${fmtClock(campaign.stormRemainingSec)}</div></header><div class="ramp-mid"><aside class="ramp-col card-cream"><div class="card-head"><span>SORTIE BOARD</span><span>${campaign.sortieResults.length}/${SORTIES.length}</span></div><div class="sortie-list">${rows}</div><div class="radio-card" style="padding:3px 0 0">${renderCrewPortraitSvg(mech)}<div class="radio-text"><small>${mech.name} · ${mech.role}</small><p>Top tanks or patch the strut — not both.</p></div></div></aside><aside class="ramp-col card-cream"><div class="card-head"><span>AIRFRAME</span><span>${getAirframeOverallPct(flight.damage)}%</span></div><div class="dmg-svg-wrap">${renderAirframeSvg(flight.damage)}</div><div class="dmg-notes"><div class="${flight.damage.engine<85?'dmg-bad':'dmg-ok'}">ENG ${Math.round(flight.damage.engine)}% · GEAR ${Math.round(flight.damage.gear)}% · L FLAP ${Math.round(flight.damage.leftFlap)}%</div></div><div class="fuel-sub"><strong>WT ${fmtInt(flight.totalWeightKg)} / ${fmtInt(airframe.maxTakeoffKg)} KG</strong><div class="fuel-bar"><div class="fuel-bar-fill" style="width:${weightPct}%;background:${weightPct>88?'#e04a2b':'#248a9c'}"></div></div>STALL ${Math.round(flight.stallKt)} KT · ARMORY ${campaign.installedRefits.length}/${REFITS.length}<div class="armory-strip">${armory}</div></div><div class="airframe-pills">${frames}</div><button class="btn-launch" id="btn-launch">LAUNCH ${sortie.code} [ENTER]</button></aside></div><div class="ramp-cards">${cards}</div></div><svg id="ramp-leaders" class="ramp-leaders" viewBox="0 0 1280 720" aria-hidden="true"></svg>${['pin-eng','pin-flap','pin-gear'].map(id=>`<div class="proj-tag hud-interactive" id="${id}" style="display:none"></div>`).join('')}`;
+root.querySelectorAll('[data-turn]').forEach(btn=>btn.addEventListener('click',()=>{const chosen=opts.find(opt=>opt.kind===btn.dataset.turn);if(chosen)handlers.onTurnaround(chosen);}));
+root.querySelectorAll('[data-af]').forEach(btn=>btn.addEventListener('click',()=>handlers.onSelectAirframe(Number(btn.dataset.af))));
+root.querySelector('#btn-launch')?.addEventListener('click',()=>handlers.onLaunch());updateRampPins(state,worldScene);
 }
-export function updateRampPins(st, ws) {
-if (!ws?.aircraft) return;
-const b = ws.aircraft.group.position;
-const pins = [['pin-eng', [0, 4.1, -3.4], `ENGINE ${Math.round(st.flight.damage.engine)}%`, 'POWER CAP'], ['pin-flap', [-4.9, 3.2, .9], `L FLAP ${Math.round(st.flight.damage.leftFlap)}%`, 'TRIM CHECK'], ['pin-gear', [.6, -3.5, 1.5], `GEAR ${Math.round(st.flight.damage.gear)}%`, 'TUNDRA STRUT']];
-for (const [id, off, ti, sb] of pins) {
-const el = document.getElementById(id); if (!el) continue;
-const sc = ws.projectToScreen({ x: b.x + off[0], y: b.y + off[1], z: b.z + off[2] });
-if (sc && sc.x > 275 && sc.x < 1005 && sc.y > 95 && sc.y < 540) {
-el.style.display = 'block'; el.style.left = `${Math.round(sc.x)}px`;
-el.style.top = `${id === 'pin-gear' ? Math.max(Math.round(sc.y) + 28, 492) : Math.round(sc.y)}px`;
-el.innerHTML = `<strong>${ti}</strong>${sb}`;
-} else el.style.display = 'none';
+export function updateRampPins(state,worldScene){
+if(!worldScene?.aircraft)return;const base=worldScene.aircraft.group.position,lines=[];
+for(const[id,off,anc,title,sub]of[['pin-eng',[0,4.1,-3.4],[0,.4,-2.4],`ENGINE ${Math.round(state.flight.damage.engine)}%`,'POWER CAP'],['pin-flap',[-4.9,3.2,.9],[-2.6,.9,.9],`L FLAP ${Math.round(state.flight.damage.leftFlap)}%`,'TRIM CHECK'],['pin-gear',[.6,-3.5,1.5],[1.1,-1.3,-.5],`GEAR ${Math.round(state.flight.damage.gear)}%`,'TUNDRA STRUT']]){
+const el=document.getElementById(id);if(!el)continue;const pt=worldScene.projectToScreen({x:base.x+off[0],y:base.y+off[1],z:base.z+off[2]});
+if(pt&&pt.x>275&&pt.x<1005&&pt.y>95&&pt.y<540){
+const px=Math.round(pt.x),py=id==='pin-gear'?Math.max(Math.round(pt.y)+28,492):Math.round(pt.y);
+el.style.display='block';el.style.left=`${px}px`;el.style.top=`${py}px`;el.innerHTML=`<strong>${title}</strong>${sub}`;
+const ap=worldScene.projectToScreen({x:base.x+anc[0],y:base.y+anc[1],z:base.z+anc[2]});
+if(ap)lines.push(`<line x1="${px}" y1="${id==='pin-gear'?py-28:py}" x2="${Math.round(ap.x)}" y2="${Math.round(ap.y)}" stroke="#f4a632" stroke-width="1.6" stroke-dasharray="4 3" opacity=".88"/><circle cx="${Math.round(ap.x)}" cy="${Math.round(ap.y)}" r="4" fill="#f4a632" stroke="#141a22" stroke-width="1.5"/>`);
+}else el.style.display='none';
 }
+const svg=document.getElementById('ramp-leaders');if(svg)svg.innerHTML=lines.join('');
 }
