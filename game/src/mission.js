@@ -64,8 +64,8 @@ return null;
 }
 export function evaluateSeasonGrade(c) {
 const cl = c.sortieResults.length;
-if (cl >= 8 && c.totalScore >= 160000) return 'S';
-if (cl >= 6 && c.totalScore >= 95000) return 'A';
-if (cl >= 3) return 'B';
+if (cl >= 12 && c.totalScore >= 220000) return 'S';
+if (cl >= 9 && c.totalScore >= 145000) return 'A';
+if (cl >= 5) return 'B';
 return 'C';
 }

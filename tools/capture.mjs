@@ -205,6 +205,15 @@ async function auditLayoutAndMath(cdp, label) {
           for (let i = 3; i < d.length; i += 4) if (d[i] > 10) nonZero++;
           if (nonZero < 100) issues.push('Windshield frost canvas appears empty in corner');
         }
+        const rc = document.getElementById('cv-reticle');
+        if (!rc) issues.push('Missing #cv-reticle canvas in cockpit view');
+        else {
+          const rctx = rc.getContext('2d');
+          const rd = rctx.getImageData(480, 220, 320, 200).data;
+          let rPix = 0;
+          for (let i = 3; i < rd.length; i += 4) if (rd[i] > 20) rPix++;
+          if (rPix < 60) issues.push('Cockpit reticle canvas appears empty');
+        }
       }
 
       return { issues, mathOk, screenMode: dbg.screenMode, totalScore: dbg.totalScore, displayScore: dbg.displayScore };

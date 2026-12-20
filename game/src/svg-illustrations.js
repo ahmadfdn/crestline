@@ -30,5 +30,6 @@ return `<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><rect
 export function renderAirframeThumbSvg(af){
 const gear=af.hasSkis?`<rect x="24" y="22" width="16" height="2.4" rx="1" fill="${af.livery.accent}"/>`:`<circle cx="30" cy="22" r="3.6" fill="#181f27" stroke="#c8d2de" stroke-width="0.9"/>`;
 const prop=af.engines===2?`<rect x="26" y="10" width="9" height="4" rx="1.5" fill="${af.livery.accent}"/><line x1="25" y1="6" x2="25" y2="18" stroke="#dbe5f0" stroke-width="1.4"/>`:`<line x1="48" y1="7" x2="48" y2="21" stroke="#dbe5f0" stroke-width="1.4"/>`;
-return `<svg viewBox="0 0 56 28" width="44" height="22" aria-hidden="true"><path d="M8 10l3-6h5l-1 8h27l5 1v5H12z" fill="${af.livery.primary}" stroke="#141b24" stroke-width="1.2"/><path d="M8 10l3-6h5l-1 7z" fill="${af.livery.accent}"/><rect x="22" y="8" width="18" height="2.6" rx="1" fill="${af.livery.accent}"/><rect x="14" y="14.2" width="32" height="1.8" fill="${af.livery.stripe}"/>${prop}${gear}</svg>`;
+const boom=af.twinBoom?`<rect x="10" y="9" width="24" height="2" fill="${af.livery.stripe}"/>`:'';
+return `<svg viewBox="0 0 56 28" width="42" height="20" aria-hidden="true"><path d="M8 10l3-6h5l-1 8h27l5 1v5H12z" fill="${af.livery.primary}" stroke="#141b24" stroke-width="1.2"/><path d="M8 10l3-6h5l-1 7z" fill="${af.livery.accent}"/><rect x="22" y="8" width="18" height="2.6" rx="1" fill="${af.livery.accent}"/><rect x="14" y="14.2" width="32" height="1.8" fill="${af.livery.stripe}"/>${boom}${prop}${gear}</svg>`;
 }

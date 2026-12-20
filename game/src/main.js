@@ -1,155 +1,97 @@
-import { AIRFRAMES, FEATS, REFITS, SECTORS, SORTIES, evaluateSortieFeats } from './config.js';
-import { AudioSynth } from './audio.js';
-import { applySystemDamage, createFlightState, stepFlightPhysics } from './flight-model.js';
-import { mountFlightHud, updateFlightHud } from './hud-flight.js';
-import { mountRampHud, updateRampPins } from './hud-ramp.js';
-import { mountDebriefHud } from './hud-debrief.js';
-import { LANDING_POINTS, reconcileSortieScore } from './scoring-chain.js';
-import { checkRingPass, createCampaign, createRunMetrics, evaluateSeasonGrade, generateDropZones, generateSortieRings, triggerDrop } from './mission.js';
-import { applyTurnaroundChoice } from './turnaround-ramp.js';
-import { applyScenario } from './scenarios.js';
-import { WorldScene } from './world-scene.js';
-const params = new URLSearchParams(window.location.search);
-const shotParam = params.get('shot'), stressParam = params.get('stress');
-const world = new WorldScene(document.getElementById('gl-canvas'));
-const hudRoot = document.getElementById('hud-root');
-const audio = new AudioSynth();
-const keys = new Set();
-let screenMode = 'flight', viewMode = 'chase', paused = false, turnaroundPicked = false;
-let campaign = createCampaign(108), airframe = AIRFRAMES[0], sortie = SORTIES[0], sector = SECTORS.khangri;
-let rings = [], drops = [], flight = null, metrics = null;
-const gradeOf = (sc) => (sc >= 18000 ? 'S' : sc >= 11000 ? 'A' : 'B');
-function getState() {
-return { flight, sortie, sector, airframe, campaign, metrics, rings, drops, viewMode, paused, turnaroundPicked, muted: audio.muted };
+import{AIRFRAMES,FEATS,REFITS,SECTORS,SORTIES,evaluateSortieFeats}from'./config.js';
+import{AudioSynth}from'./audio.js';
+import{applySystemDamage,createFlightState,stepFlightPhysics}from'./flight-model.js';
+import{mountFlightHud,updateFlightHud}from'./hud-flight.js';
+import{mountRampHud,updateRampPins}from'./hud-ramp.js';
+import{mountDebriefHud}from'./hud-debrief.js';
+import{LANDING_POINTS,reconcileSortieScore}from'./scoring-chain.js';
+import{checkRingPass,createCampaign,createRunMetrics,evaluateSeasonGrade,generateDropZones,generateSortieRings,triggerDrop}from'./mission.js';
+import{applyTurnaroundChoice}from'./turnaround-ramp.js';
+import{applyScenario}from'./scenarios.js';
+import{WorldScene}from'./world-scene.js';
+const P=new URLSearchParams(location.search),shot=P.get('shot'),stress=P.get('stress');
+const world=new WorldScene(document.getElementById('gl-canvas')),hud=document.getElementById('hud-root'),audio=new AudioSynth(),keys=new Set();
+let mode='flight',vm='chase',paused=false,picked=false,camp=createCampaign(108),af=AIRFRAMES[0],srt=SORTIES[0],sct=SECTORS.khangri,rings=[],drops=[],fl=null,m=null;
+const go=sc=>sc>=18000?'S':sc>=11000?'A':'B',gs=()=>({flight:fl,sortie:srt,sector:sct,airframe:af,campaign:camp,metrics:m,rings,drops,viewMode:vm,paused,turnaroundPicked:picked,muted:audio.muted});
+function loadS(i){
+picked=false;camp.sortieIndex=Math.max(0,Math.min(SORTIES.length-1,i));
+af=AIRFRAMES[camp.airframeIndex];srt=SORTIES[camp.sortieIndex];sct=SECTORS[srt.sector];
+rings=generateSortieRings(srt,sct,camp.seed);drops=generateDropZones(srt,sct,camp.seed);
+fl=createFlightState(af,srt,sct,camp.installedRefits,camp.damageCarry,camp.fuelCarryPct);m=createRunMetrics(srt);
+world.buildSector(sct,rings,drops);world.setAirframe(af);world.renderFrame(fl,af,sct,vm,.25,.016,true);
 }
-function loadSortie(idx) {
-turnaroundPicked = false;
-campaign.sortieIndex = Math.max(0, Math.min(SORTIES.length - 1, idx));
-airframe = AIRFRAMES[campaign.airframeIndex]; sortie = SORTIES[campaign.sortieIndex]; sector = SECTORS[sortie.sector];
-rings = generateSortieRings(sortie, sector, campaign.seed); drops = generateDropZones(sortie, sector, campaign.seed);
-flight = createFlightState(airframe, sortie, sector, campaign.installedRefits, campaign.damageCarry, campaign.fuelCarryPct);
-metrics = createRunMetrics(sortie);
-world.buildSector(sector, rings, drops); world.setAirframe(airframe);
-world.renderFrame(flight, airframe, sector, viewMode, 0.25, 0.016, true);
-}
-const handlers = {
-onToggleView: () => { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; if (screenMode === 'flight') mountFlightHud(hudRoot, viewMode, handlers); },
-onOpenRamp: () => { screenMode = 'ramp'; mountRampHud(hudRoot, getState(), world, handlers); },
-onToggleMute: () => { audio.unlock(); audio.toggleMute(); },
-onDecision: (ch) => resolveDecision(ch),
-onSelectAirframe: (idx) => {
-campaign.airframeIndex = idx; airframe = AIRFRAMES[idx]; world.setAirframe(airframe);
-flight = createFlightState(airframe, sortie, sector, campaign.installedRefits, campaign.damageCarry, campaign.fuelCarryPct);
-mountRampHud(hudRoot, getState(), world, handlers);
-},
-onTurnaround: (opt) => {
-if (turnaroundPicked) return;
-turnaroundPicked = true; applyTurnaroundChoice(campaign, flight, opt);
-flight = createFlightState(airframe, sortie, sector, campaign.installedRefits, campaign.damageCarry, campaign.fuelCarryPct);
-mountRampHud(hudRoot, getState(), world, handlers);
-},
-onLaunch: () => { screenMode = 'flight'; loadSortie(Math.min(SORTIES.length - 1, campaign.sortieResults.length)); mountFlightHud(hudRoot, viewMode, handlers); },
-onReplay: (same) => { campaign = createCampaign(same ? campaign.seed : campaign.seed + 7); screenMode = 'flight'; viewMode = 'chase'; loadSortie(0); mountFlightHud(hudRoot, viewMode, handlers); },
+const H={
+onToggleView:()=>{vm=vm==='chase'?'cockpit':'chase';if(mode==='flight')mountFlightHud(hud,vm,H);},
+onOpenRamp:()=>{mode='ramp';mountRampHud(hud,gs(),world,H);},
+onToggleMute:()=>{audio.unlock();audio.toggleMute();},
+onDecision:c=>dec(c),
+onSelectAirframe:i=>{camp.airframeIndex=i;af=AIRFRAMES[i];world.setAirframe(af);fl=createFlightState(af,srt,sct,camp.installedRefits,camp.damageCarry,camp.fuelCarryPct);mountRampHud(hud,gs(),world,H);},
+onTurnaround:o=>{if(picked)return;picked=true;applyTurnaroundChoice(camp,fl,o);fl=createFlightState(af,srt,sct,camp.installedRefits,camp.damageCarry,camp.fuelCarryPct);mountRampHud(hud,gs(),world,H);},
+onLaunch:()=>{mode='flight';loadS(Math.min(SORTIES.length-1,camp.sortieResults.length));mountFlightHud(hud,vm,H);},
+onReplay:same=>{camp=createCampaign(same?camp.seed:camp.seed+7);mode='flight';vm='chase';loadS(0);mountFlightHud(hud,vm,H);},
 };
-function resolveDecision(ch) {
-if (!metrics.activeDecision) return;
-audio.playEvent('decision'); campaign.totalDecisionsMade += 1; metrics.decisionResolvedCount += 1;
-const kind = metrics.activeDecision.kind;
-if (kind === 'bingo') {
-if (ch === 1) { campaign.stormRemainingSec = Math.max(60, campaign.stormRemainingSec - 90); metrics.radioLine = 'Cleared straight-in approach.'; metrics.calloutText = 'COMMITTED STRAIGHT-IN'; }
-else { metrics.turnBonus += 1200; reconcileSortieScore(metrics); metrics.radioLine = 'Pressing on. Watch fuel gauges.'; metrics.calloutText = 'PRESSING ON'; }
-} else if (kind === 'icing') {
-if (ch === 1) { flight.carbHeat = true; metrics.radioLine = 'Carb heat ON. Power dipped while melting.'; metrics.calloutText = 'CARB HEAT ENGAGED'; }
-else { flight.descentTrimTimer = 6; metrics.radioLine = 'Descending into warmer valley air.'; metrics.calloutText = 'DESCENDING TO WARM AIR'; }
+function dec(ch){
+if(!m.activeDecision)return;audio.playEvent('decision');camp.totalDecisionsMade++;m.decisionResolvedCount++;
+if(m.activeDecision.kind==='bingo'){
+if(ch===1){camp.stormRemainingSec=Math.max(60,camp.stormRemainingSec-90);m.radioLine='Cleared straight-in approach.';m.calloutText='COMMITTED STRAIGHT-IN';}
+else{m.turnBonus+=1200;reconcileSortieScore(m);m.radioLine='Pressing on. Watch fuel gauges.';m.calloutText='PRESSING ON';}
+}else if(m.activeDecision.kind==='icing'){
+if(ch===1){fl.carbHeat=true;m.radioLine='Carb heat ON. Power dipped while melting.';m.calloutText='CARB HEAT ENGAGED';}
+else{fl.descentTrimTimer=6;m.radioLine='Descending into warmer valley air.';m.calloutText='DESCENDING TO WARM AIR';}
 }
-if (campaign.totalDecisionsMade >= 3) campaign.unlockedFeats.add('divert_wise');
-metrics.calloutTimer = 2.4; metrics.activeDecision = null;
+if(camp.totalDecisionsMade>=3)camp.unlockedFeats.add('divert_wise');m.calloutTimer=2.4;m.activeDecision=null;
 }
-function finalizeSortie(td) {
-flight.landed = true; world.triggerTouchdownFeel(td.grade === 'GREASER' ? 0.5 : 1);
-metrics.landingBonus += Math.round((LANDING_POINTS[td.grade] ?? 1000) * flight.mods.scoreMult);
-if (sortie.type === 'medevac') {
-if (td.sinkFpm <= 280) { metrics.landingBonus += 2500; campaign.unlockedFeats.add('medevac_pro'); }
-else { metrics.landingBonus = Math.max(0, metrics.landingBonus - 1500); campaign.incidentLog.push(`MEDEVAC HARD: ${td.sinkFpm} fpm > 280`); }
+function finish(td){
+fl.landed=true;world.triggerTouchdownFeel(td.grade==='GREASER'?.5:1);
+m.landingBonus+=Math.round((LANDING_POINTS[td.grade]??1000)*fl.mods.scoreMult);
+if(srt.type==='medevac'){if(td.sinkFpm<=280){m.landingBonus+=2500;camp.unlockedFeats.add('medevac_pro');}else{m.landingBonus=Math.max(0,m.landingBonus-1500);camp.incidentLog.push(`MEDEVAC HARD: ${td.sinkFpm} fpm > 280`);}}
+reconcileSortieScore(m);camp.totalScore+=m.sortieScore;camp.bestScore=Math.max(camp.bestScore,camp.totalScore);
+camp.rescuedCount++;camp.damageCarry={...fl.damage};camp.fuelCarryPct=Math.max(.18,fl.fuelKg/fl.maxFuelKg);
+camp.sortieResults.push({id:srt.id,code:srt.code,name:srt.name,score:m.sortieScore,grade:go(m.sortieScore),timeSec:fl.sortieTimeSec,touchdown:td,damageTaken:fl.damageTakenTotal});
+evaluateSortieFeats(camp,fl,srt,sct,m,rings,td,af);if(evaluateSeasonGrade(camp)==='S')camp.unlockedFeats.add('gold_season');
+camp.outcome=camp.sortieResults.length>=SORTIES.length?'victory':'sortie_clear';picked=false;
+camp.incidentLog.push(`${srt.name}: ${td.grade} at ${td.sinkFpm} fpm · gear ${Math.round(fl.damage.gear)}%`);
+camp.recorderEvents.push({t:fl.sortieTimeSec,label:td.grade,kind:'good'});mode='debrief';mountDebriefHud(hud,gs(),H);
 }
-reconcileSortieScore(metrics);
-campaign.totalScore += metrics.sortieScore; campaign.bestScore = Math.max(campaign.bestScore, campaign.totalScore);
-campaign.rescuedCount += 1; campaign.damageCarry = { ...flight.damage };
-campaign.fuelCarryPct = Math.max(0.18, flight.fuelKg / flight.maxFuelKg);
-campaign.sortieResults.push({ id: sortie.id, code: sortie.code, name: sortie.name, score: metrics.sortieScore, grade: gradeOf(metrics.sortieScore), timeSec: flight.sortieTimeSec, touchdown: td, damageTaken: flight.damageTakenTotal });
-evaluateSortieFeats(campaign, flight, sortie, sector, metrics, rings, td);
-if (evaluateSeasonGrade(campaign) === 'S') campaign.unlockedFeats.add('gold_season');
-campaign.outcome = campaign.sortieResults.length >= 8 ? 'victory' : 'sortie_clear'; turnaroundPicked = false;
-campaign.incidentLog.push(`${sortie.name}: ${td.grade} at ${td.sinkFpm} fpm · gear ${Math.round(flight.damage.gear)}%`);
-campaign.recorderEvents.push({ t: flight.sortieTimeSec, label: td.grade, kind: 'good' });
-screenMode = 'debrief'; mountDebriefHud(hudRoot, getState(), handlers);
-}
-window.addEventListener('keydown', (e) => {
-audio.unlock(); const k = e.key.toLowerCase(); keys.add(k);
-if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-if (k === 'm') return audio.toggleMute();
-if (k === 'c' && screenMode === 'flight') { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; return mountFlightHud(hudRoot, viewMode, handlers); }
-if (k === 'p' && screenMode === 'flight') { paused = !paused; return; }
-if (k === 'v' && screenMode === 'flight') flight.flaps = (flight.flaps + 1) % 3;
-if (k === 'g' && screenMode === 'flight') flight.gearDown = !flight.gearDown;
-if (k === 'h' && screenMode === 'flight') flight.carbHeat = !flight.carbHeat;
-if (k === ' ' && screenMode === 'flight') triggerDrop(flight, drops, metrics, campaign, (ev) => audio.playEvent(ev));
-if (k === '1' && screenMode === 'flight') resolveDecision(1);
-if (k === '2' && screenMode === 'flight') resolveDecision(2);
-if (k === 'enter' && screenMode === 'ramp') handlers.onLaunch();
-if (k === 'r' && screenMode === 'debrief') handlers.onReplay(false);
-if (k === 's' && screenMode === 'debrief') handlers.onReplay(true);
-if (k === 'escape' && screenMode === 'debrief') handlers.onOpenRamp();
+addEventListener('keydown',e=>{
+audio.unlock();const k=e.key.toLowerCase();keys.add(k);
+if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+if(k==='m')return audio.toggleMute();
+if(mode==='flight'){
+if(k==='c'){vm=vm==='chase'?'cockpit':'chase';mountFlightHud(hud,vm,H);}
+else if(k==='p')paused=!paused;else if(k==='v')fl.flaps=(fl.flaps+1)%3;else if(k==='g')fl.gearDown=!fl.gearDown;
+else if(k==='h')fl.carbHeat=!fl.carbHeat;else if(k===' ')triggerDrop(fl,drops,m,camp,ev=>audio.playEvent(ev));
+else if(k==='1'||k==='2')dec(Number(k));
+}else if(mode==='ramp'&&k==='enter')H.onLaunch();
+else if(mode==='debrief'){if(k==='r')H.onReplay(false);else if(k==='s')H.onReplay(true);else if(k==='escape')H.onOpenRamp();}
 });
-window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-window.addEventListener('wheel', (e) => { if (screenMode === 'flight' && flight) flight.throttle = Math.max(0, Math.min(1, flight.throttle - Math.sign(e.deltaY) * 0.05)); });
-const readInput = () => ({ pitch: (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0), roll: (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0), yaw: (keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0), throttleDelta: (keys.has('r') || keys.has('shift') ? 1 : 0) - (keys.has('f') || keys.has('control') ? 1 : 0), brakes: keys.has('b') });
-let lastTime = performance.now();
-function loop(now) {
-const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)); lastTime = now;
-if (screenMode === 'flight' && !paused && !shotParam) {
-campaign.stormRemainingSec = Math.max(0, campaign.stormRemainingSec - dt);
-const ev = stepFlightPhysics(flight, readInput(), airframe, sortie, sector, dt);
-checkRingPass(flight, rings, metrics, campaign, (k) => audio.playEvent(k), (p) => world.triggerBurst(p));
-if (metrics.calloutTimer > 0) metrics.calloutTimer = Math.max(0, metrics.calloutTimer - dt);
-if (!metrics.activeDecision && metrics.decisionResolvedCount < 1 && flight.icingPct > 24) metrics.activeDecision = { kind: 'icing', title: `CARB ICING · ${Math.round(flight.icingPct)}%`, desc: 'Sub-zero deck — RPM sagging.', opt1: 'CARB HEAT ON (-12% pwr)', opt2: 'DESCEND (warmer air)' };
-else if (!metrics.activeDecision && metrics.decisionResolvedCount < 2 && flight.fuelKg / flight.maxFuelKg < 0.22) metrics.activeDecision = { kind: 'bingo', title: 'BINGO FUEL ALERT', desc: 'Reserve marginal.', opt1: 'STRAIGHT IN (land now)', opt2: 'PRESS ON (+1,200 pts)' };
-if (Math.abs(flight.rollRad) > 0.22 && Math.abs(flight.slipDeg) < 4) {
-metrics.turnBonus += Math.round(dt * 18); metrics.cleanTurnAccum += dt;
-if (metrics.cleanTurnAccum >= 2) { metrics.cleanTurnAccum = 0; metrics.cleanTurns += 1; campaign.totalCleanTurns += 1; }
-reconcileSortieScore(metrics);
-}
-if (campaign.stormRemainingSec <= 0) { campaign.outcome = 'whiteout'; campaign.incidentLog.push('Whiteout sealed the pass before touchdown.'); screenMode = 'debrief'; return mountDebriefHud(hudRoot, getState(), handlers); }
-if (flight.sortieTimeSec - metrics.lastSampleSec >= 0.5) { metrics.lastSampleSec = flight.sortieTimeSec; campaign.recorderSamples.push({ t: flight.sortieTimeSec, altFt: flight.mslFt, speedKt: flight.speedKt, fuelKg: flight.fuelKg }); }
-if (ev?.kind === 'touchdown') { audio.playEvent('touchdown'); finalizeSortie(ev.touchdown); }
-else if (ev?.kind === 'crash' || ev?.kind === 'dry_tanks') {
-if (ev.kind === 'crash') applySystemDamage(flight, 'airframe', 40);
-campaign.outcome = ev.kind; campaign.incidentLog.push(ev.reason);
-campaign.recorderEvents.push({ t: flight.sortieTimeSec, label: ev.kind === 'crash' ? 'CRASH' : 'DRY', kind: 'bad' });
-screenMode = 'debrief'; mountDebriefHud(hudRoot, getState(), handlers);
-}
-audio.updateFlight(flight.throttle, flight.speedKt, true);
-world.renderFrame(flight, airframe, sector, viewMode, 1 - campaign.stormRemainingSec / (64 * 60), dt);
-updateFlightHud(getState(), world, handlers);
-} else {
-audio.updateFlight(0, 0, false);
-if (screenMode === 'ramp') { world.renderFrame(flight, airframe, sector, 'ramp', 0.42, shotParam ? 0 : dt, Boolean(shotParam)); updateRampPins(getState(), world); }
-else if (screenMode === 'flight' && shotParam) world.renderFrame(flight, airframe, sector, viewMode, shotParam === 'cover' ? 0.78 : 0.62, 0, true);
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+addEventListener('wheel',e=>{if(mode==='flight'&&fl)fl.throttle=Math.max(0,Math.min(1,fl.throttle-Math.sign(e.deltaY)*.05));});
+const inp=()=>({pitch:(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),roll:(keys.has('a')||keys.has('arrowleft')?1:0)-(keys.has('d')||keys.has('arrowright')?1:0),yaw:(keys.has('q')?1:0)-(keys.has('e')?1:0),throttleDelta:(keys.has('r')||keys.has('shift')?1:0)-(keys.has('f')||keys.has('control')?1:0),brakes:keys.has('b')});
+let last=performance.now();
+function loop(now){
+const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
+if(mode==='flight'&&!paused&&!shot){
+camp.stormRemainingSec=Math.max(0,camp.stormRemainingSec-dt);
+const ev=stepFlightPhysics(fl,inp(),af,srt,sct,dt);
+checkRingPass(fl,rings,m,camp,k=>audio.playEvent(k),p=>world.triggerBurst(p));
+if(m.calloutTimer>0)m.calloutTimer=Math.max(0,m.calloutTimer-dt);
+if(!m.activeDecision&&m.decisionResolvedCount<1&&fl.icingPct>24)m.activeDecision={kind:'icing',title:`CARB ICING · ${Math.round(fl.icingPct)}%`,desc:'Sub-zero deck — RPM sagging.',opt1:'CARB HEAT ON (-12% pwr)',opt2:'DESCEND (warmer air)'};
+else if(!m.activeDecision&&m.decisionResolvedCount<2&&fl.fuelKg/fl.maxFuelKg<.22)m.activeDecision={kind:'bingo',title:'BINGO FUEL ALERT',desc:'Reserve marginal.',opt1:'STRAIGHT IN (land now)',opt2:'PRESS ON (+1,200 pts)'};
+if(Math.abs(fl.rollRad)>.22&&Math.abs(fl.slipDeg)<4){m.turnBonus+=Math.round(dt*18);m.cleanTurnAccum+=dt;if(m.cleanTurnAccum>=2){m.cleanTurnAccum=0;m.cleanTurns++;camp.totalCleanTurns++;}reconcileSortieScore(m);}
+if(camp.stormRemainingSec<=0){camp.outcome='whiteout';camp.incidentLog.push('Whiteout sealed the pass before touchdown.');mode='debrief';return mountDebriefHud(hud,gs(),H);}
+if(fl.sortieTimeSec-m.lastSampleSec>=.5){m.lastSampleSec=fl.sortieTimeSec;camp.recorderSamples.push({t:fl.sortieTimeSec,altFt:fl.mslFt,speedKt:fl.speedKt,fuelKg:fl.fuelKg});}
+if(ev?.kind==='touchdown'){audio.playEvent('touchdown');finish(ev.touchdown);}
+else if(ev?.kind==='crash'||ev?.kind==='dry_tanks'){if(ev.kind==='crash')applySystemDamage(fl,'airframe',40);camp.outcome=ev.kind;camp.incidentLog.push(ev.reason);camp.recorderEvents.push({t:fl.sortieTimeSec,label:ev.kind==='crash'?'CRASH':'DRY',kind:'bad'});mode='debrief';mountDebriefHud(hud,gs(),H);}
+audio.updateFlight(fl.throttle,fl.speedKt,true);world.renderFrame(fl,af,sct,vm,1-camp.stormRemainingSec/3840,dt);updateFlightHud(gs(),world,H);
+}else{
+audio.updateFlight(0,0,false);
+if(mode==='ramp'){world.renderFrame(fl,af,sct,'ramp',.42,shot?0:dt,!!shot);updateRampPins(gs(),world);}
+else if(mode==='flight'&&shot)world.renderFrame(fl,af,sct,vm,shot==='cover'?.78:.62,0,true);
 }
 requestAnimationFrame(loop);
 }
-const scenarioCtx = {
-world, loadSortie, getState, setCampaign: (c) => { campaign = c; },
-showFlight: (vm, sr) => { screenMode = 'flight'; viewMode = vm; world.renderFrame(flight, airframe, sector, vm, sr, 0.016, true); mountFlightHud(hudRoot, vm, handlers); updateFlightHud(getState(), world, handlers); },
-showRamp: (ang, sr) => { screenMode = 'ramp'; world.orbitAngle = ang; world.renderFrame(flight, airframe, sector, 'ramp', sr, 0.016, true); mountRampHud(hudRoot, getState(), world, handlers); },
-showDebrief: () => { screenMode = 'debrief'; world.renderFrame(flight, airframe, sector, 'chase', 0.5, 0.016, true); mountDebriefHud(hudRoot, getState(), handlers); },
-refreshCurrent: () => { if (screenMode === 'flight') updateFlightHud(getState(), world, handlers); else if (screenMode === 'debrief') mountDebriefHud(hudRoot, getState(), handlers); else mountRampHud(hudRoot, getState(), world, handlers); },
-};
-if (shotParam || stressParam) applyScenario(scenarioCtx, shotParam || 'cover', stressParam);
-else { loadSortie(0); mountFlightHud(hudRoot, viewMode, handlers); }
-window.__crestlineDebug = {
-getState: () => ({ screenMode, viewMode, icingPct: Math.round(flight.icingPct), sortieCount: SORTIES.length, airframeCount: AIRFRAMES.length, refitCount: REFITS.length, featCount: FEATS.length, sectorCount: Object.keys(SECTORS).length, totalScore: campaign.totalScore, sortieSum: campaign.sortieResults.reduce((a, r) => a + r.score, 0), displayScore: campaign.totalScore + metrics.sortieScore, activeSortieSum: metrics.ringPoints + metrics.speedGateBonus + metrics.turnBonus + metrics.dropPoints + metrics.landingBonus, activeSortieScore: metrics.sortieScore, fuelKg: Math.round(flight.fuelKg), maxFuelKg: flight.maxFuelKg }),
-setView: (v) => { viewMode = v; mountFlightHud(hudRoot, viewMode, handlers); },
-};
-window.__crestlineReady = true;
-requestAnimationFrame(loop);
+const ctx={world,loadSortie:loadS,getState:gs,setCampaign:c=>{camp=c;},showFlight:(v,sr)=>{mode='flight';vm=v;world.renderFrame(fl,af,sct,v,sr,.016,true);mountFlightHud(hud,v,H);updateFlightHud(gs(),world,H);},showRamp:(a,sr)=>{mode='ramp';world.orbitAngle=a;world.renderFrame(fl,af,sct,'ramp',sr,.016,true);mountRampHud(hud,gs(),world,H);},showDebrief:()=>{mode='debrief';world.renderFrame(fl,af,sct,'chase',.5,.016,true);mountDebriefHud(hud,gs(),H);},refreshCurrent:()=>{if(mode==='flight')updateFlightHud(gs(),world,H);else if(mode==='debrief')mountDebriefHud(hud,gs(),H);else mountRampHud(hud,gs(),world,H);}};
+if(shot||stress)applyScenario(ctx,shot||'cover',stress);else{loadS(0);mountFlightHud(hud,vm,H);}
+window.__crestlineDebug={getState:()=>({screenMode:mode,viewMode:vm,icingPct:Math.round(fl.icingPct),sortieCount:SORTIES.length,airframeCount:AIRFRAMES.length,refitCount:REFITS.length,featCount:FEATS.length,sectorCount:Object.keys(SECTORS).length,totalScore:camp.totalScore,sortieSum:camp.sortieResults.reduce((a,r)=>a+r.score,0),displayScore:camp.totalScore+m.sortieScore,activeSortieSum:m.ringPoints+m.speedGateBonus+m.turnBonus+m.dropPoints+m.landingBonus,activeSortieScore:m.sortieScore,fuelKg:Math.round(fl.fuelKg),maxFuelKg:fl.maxFuelKg}),setView:v=>{vm=v;mountFlightHud(hud,vm,H);}};
+window.__crestlineReady=true;requestAnimationFrame(loop);
